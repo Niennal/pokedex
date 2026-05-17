@@ -16,7 +16,7 @@ func TestCleanInput(t *testing.T) {
 		// add more cases here
 	}
 	for _, v := range cases {
-		actual := cleanInput(v.input)
+		actual := CleanInput(v.input)
 		for i := range actual {
 			word := actual[i]
 			expectedWord := v.expected[i]

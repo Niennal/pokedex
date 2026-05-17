@@ -1,7 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"codeberg.org/bootDev/pokedex/repl"
+)
 
 func main() {
-	fmt.Println("Hello, World!")
+	repl.StartRepl()
 }

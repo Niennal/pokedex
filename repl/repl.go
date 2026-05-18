@@ -40,6 +40,11 @@ func getCommandMap() map[string]cliCommand {
 			description: "Returns the next 20 locations",
 			callback:    commandMap,
 		},
+		"mapb": {
+			name:        "mapb",
+			description: "Returns the previous 20 locations",
+			callback:    commandMapb,
+		},
 	}
 	return commandMap
 }
@@ -90,7 +95,7 @@ func commandHelp(c *config) error {
 	return nil
 }
 
-func commandMap(c *config) error {
+func mapMove(c *config) error {
 	var result MapApiJson
 	for i := 0; i < 20; i++ {
 		idToUse := ""
@@ -121,4 +126,14 @@ func commandMap(c *config) error {
 		fmt.Println(result.Name)
 	}
 	return nil
+}
+
+func commandMap(c *config) error {
+	c.Direction = "forward"
+	mapMove(c)
+}
+
+func commandMapb(c *config) error {
+	c.Direction = "backward"
+	mapMove(c)
 }

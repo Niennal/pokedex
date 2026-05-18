@@ -206,7 +206,7 @@ func commandExplore(c *config) error {
 	var result Encounters
 	urlToUse := mapAPI + *c.Flag
 	bodyByte, err := httpGetWithCache(urlToUse, c)
-	log.Println(bodyByte)
+	// log.Println(bodyByte)
 	if err != nil {
 		return err
 	}

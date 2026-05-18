@@ -4,9 +4,14 @@ import (
 	"bufio"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
+	"time"
+
+	pokecache "codeberg.org/bootDev/pokedex/internal"
 )
 
 const red = "\033[31m"
@@ -22,6 +27,7 @@ type config struct {
 	Previous  *string
 	Next      *string
 	Direction *string
+	ReplCache *pokecache.Cache
 }
 
 func getCommandMap() map[string]cliCommand {
@@ -59,6 +65,7 @@ func StartRepl() {
 		Next:      nil,
 		Previous:  nil,
 		Direction: nil,
+		ReplCache: pokecache.NewCache(5 * time.Second),
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
@@ -99,6 +106,8 @@ func commandHelp(c *config) error {
 
 func mapMove(c *config) error {
 	var result MapApiJson
+	var bodyByte []byte
+	var ok bool
 	urlToUse := ""
 	switch *c.Direction {
 	case "forward":
@@ -113,16 +122,26 @@ func mapMove(c *config) error {
 		fmt.Println("Travel direction is incorrect")
 		return fmt.Errorf("Travel direction is incorrect")
 	}
-	res, err := http.Get(urlToUse)
-	if err != nil {
-		fmt.Println(err)
-		return err
+
+	if bodyByte, ok = c.ReplCache.Get(urlToUse); ok {
+		log.Println("data present in cache")
+	} else {
+		log.Println("data absent from cache")
+		res, err := http.Get(urlToUse)
+		if err != nil {
+			fmt.Println(err)
+			return err
+		}
+		defer res.Body.Close()
+		bodyByte, err = io.ReadAll(res.Body)
+		if err != nil {
+			fmt.Println(err)
+			return err
+		}
+		c.ReplCache.Add(urlToUse, bodyByte)
 	}
-	defer res.Body.Close()
-	decoder := json.NewDecoder(res.Body)
-	err = decoder.Decode(&result)
+	err := json.Unmarshal(bodyByte, &result)
 	if err != nil {
-		fmt.Println(err)
 		return err
 	}
 	c.Next = result.Next

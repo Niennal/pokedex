@@ -42,8 +42,11 @@ func (c *Cache) Add(key string, value []byte) {
 func (c *Cache) Get(key string) ([]byte, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	log.Println("cache has been read")
 	value, ok := c.m[key]
-	log.Println("data taken from cache")
+	if ok {
+		log.Println("data read from cache")
+	}
 	return value.val, ok
 }
 

@@ -22,12 +22,14 @@ type cliCommand struct {
 	name        string
 	description string
 	callback    func(c *config) error
+	parameter   bool
 }
 type config struct {
 	Previous  *string
 	Next      *string
 	Direction *string
 	ReplCache *pokecache.Cache
+	Flag      *string
 }
 
 func getCommandMap() map[string]cliCommand {
@@ -36,21 +38,31 @@ func getCommandMap() map[string]cliCommand {
 			name:        "exit",
 			description: "Exit the Pokedex",
 			callback:    commandExit,
+			parameter:   false,
 		},
 		"help": {
 			name:        "help",
 			description: "Displays a help message",
 			callback:    commandHelp,
+			parameter:   false,
 		},
 		"map": {
 			name:        "map",
 			description: "Returns the next 20 locations",
 			callback:    commandMap,
+			parameter:   false,
 		},
 		"mapb": {
 			name:        "mapb",
 			description: "Returns the previous 20 locations",
 			callback:    commandMapb,
+			parameter:   false,
+		},
+		"explore": {
+			name:        "explore",
+			description: "Returns the previous 20 locations",
+			callback:    commandExplore,
+			parameter:   true,
 		},
 	}
 	return commandMap
@@ -61,21 +73,29 @@ func cleanInput(text string) []string {
 }
 
 func StartRepl() {
+	var prompt []string
 	cfg := &config{
 		Next:      nil,
 		Previous:  nil,
 		Direction: nil,
 		ReplCache: pokecache.NewCache(5 * time.Second),
+		Flag:      nil,
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print(red + "Pokedex > " + reset)
 		scanner.Scan()
-		// fmt.Printf("Your command was: %s\n", strings.ToLower(cleanInput(scanner.Text())[0]))
-		if command, ok := getCommandMap()[strings.ToLower(cleanInput(scanner.Text())[0])]; ok {
-			// fmt.Printf("La commande appelée est : %s\n", command.name)
+		prompt = cleanInput(scanner.Text())
+		if command, ok := getCommandMap()[strings.ToLower(prompt[0])]; ok {
+			if command.parameter && strings.ToLower(prompt[1]) != "" {
+				*cfg.Flag = strings.ToLower(prompt[1])
+			} else {
+				cfg.Flag = nil
+				fmt.Println("Missing parameter")
+				continue
+			}
 			command.callback(cfg)
-			// fmt.Println(fmt.Sprintf("retour après fonction : %s", *cfg.Next))
+			cfg.Flag = nil
 		} else {
 			fmt.Println("Unknown command")
 		}
@@ -104,10 +124,30 @@ func commandHelp(c *config) error {
 	return nil
 }
 
-func mapMove(c *config) error {
-	var result MapApiJson
+func httpGetWithCache(urlToUse string, c *config) ([]byte, error) {
 	var bodyByte []byte
 	var ok bool
+	if bodyByte, ok = c.ReplCache.Get(urlToUse); ok {
+		log.Println("data present in cache")
+	} else {
+		log.Println("data absent from cache")
+		res, err := http.Get(urlToUse)
+		if err != nil {
+			fmt.Println(err)
+			return nil, err
+		}
+		defer res.Body.Close()
+		bodyByte, err = io.ReadAll(res.Body)
+		if err != nil {
+			fmt.Println(err)
+			return nil, err
+		}
+		c.ReplCache.Add(urlToUse, bodyByte)
+	}
+	return bodyByte, nil
+}
+func mapMove(c *config) error {
+	var result MapApiJson
 	urlToUse := ""
 	switch *c.Direction {
 	case "forward":
@@ -123,24 +163,8 @@ func mapMove(c *config) error {
 		return fmt.Errorf("Travel direction is incorrect")
 	}
 
-	if bodyByte, ok = c.ReplCache.Get(urlToUse); ok {
-		log.Println("data present in cache")
-	} else {
-		log.Println("data absent from cache")
-		res, err := http.Get(urlToUse)
-		if err != nil {
-			fmt.Println(err)
-			return err
-		}
-		defer res.Body.Close()
-		bodyByte, err = io.ReadAll(res.Body)
-		if err != nil {
-			fmt.Println(err)
-			return err
-		}
-		c.ReplCache.Add(urlToUse, bodyByte)
-	}
-	err := json.Unmarshal(bodyByte, &result)
+	bodyByte, err := httpGetWithCache(urlToUse, c)
+	err = json.Unmarshal(bodyByte, &result)
 	if err != nil {
 		return err
 	}
@@ -166,4 +190,21 @@ func commandMapb(c *config) error {
 	dir := "backward"
 	c.Direction = &dir
 	return mapMove(c)
+}
+
+func commandExplore(c *config) error {
+	var result Encounters
+	urlToUse := mapAPI + *c.Flag
+	bodyByte, err := httpGetWithCache(urlToUse, c)
+	if err != nil {
+		return err
+	}
+	err = json.Unmarshal(bodyByte, &result)
+	if err != nil {
+		return err
+	}
+	for _, v := range result.PokemonEncounters {
+		fmt.Println(v.Pokemon.Name)
+	}
+	return err
 }

@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const red = "\033[31m"
+const reset = "\033[0m"
 const mapAPI = "https://pokeapi.co/api/v2/location-area/"
 
 type cliCommand struct {
@@ -60,11 +62,11 @@ func StartRepl() {
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
-		fmt.Print("Pokedex > ")
+		fmt.Print(red + "Pokedex > " + reset)
 		scanner.Scan()
 		// fmt.Printf("Your command was: %s\n", strings.ToLower(cleanInput(scanner.Text())[0]))
 		if command, ok := getCommandMap()[strings.ToLower(cleanInput(scanner.Text())[0])]; ok {
-			fmt.Printf("La commande appelée est : %s\n", command.name)
+			// fmt.Printf("La commande appelée est : %s\n", command.name)
 			command.callback(cfg)
 			// fmt.Println(fmt.Sprintf("retour après fonction : %s", *cfg.Next))
 		} else {
@@ -123,9 +125,8 @@ func mapMove(c *config) error {
 		fmt.Println(err)
 		return err
 	}
-	c.Next = &result.Next
-	c.Previous = &result.Previous
-	fmt.Println(fmt.Sprintf("nex : %s previous : %s", *c.Next, *c.Previous))
+	c.Next = result.Next
+	c.Previous = result.Previous
 	for _, v := range result.Results {
 		fmt.Println(v.Name)
 	}

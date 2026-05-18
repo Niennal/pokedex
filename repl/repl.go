@@ -87,12 +87,17 @@ func StartRepl() {
 		scanner.Scan()
 		prompt = cleanInput(scanner.Text())
 		if command, ok := getCommandMap()[strings.ToLower(prompt[0])]; ok {
-			if command.parameter && strings.ToLower(prompt[1]) != "" {
-				*cfg.Flag = strings.ToLower(prompt[1])
-			} else {
-				cfg.Flag = nil
-				fmt.Println("Missing parameter")
-				continue
+			log.Println(command.parameter)
+			if command.parameter {
+				if len(prompt) > 1 {
+					log.Println("passed parameter check")
+					flag := strings.ToLower(prompt[1])
+					cfg.Flag = &flag
+				} else {
+					cfg.Flag = nil
+					fmt.Println("Missing parameter")
+					continue
+				}
 			}
 			command.callback(cfg)
 			cfg.Flag = nil
@@ -137,6 +142,10 @@ func httpGetWithCache(urlToUse string, c *config) ([]byte, error) {
 			return nil, err
 		}
 		defer res.Body.Close()
+		if res.StatusCode == 404 {
+			fmt.Println("Not Found")
+			return nil, fmt.Errorf("Not found")
+		}
 		bodyByte, err = io.ReadAll(res.Body)
 		if err != nil {
 			fmt.Println(err)
@@ -193,9 +202,11 @@ func commandMapb(c *config) error {
 }
 
 func commandExplore(c *config) error {
+	log.Println(fmt.Sprintf("entered explore with location", *c.Flag))
 	var result Encounters
 	urlToUse := mapAPI + *c.Flag
 	bodyByte, err := httpGetWithCache(urlToUse, c)
+	log.Println(bodyByte)
 	if err != nil {
 		return err
 	}

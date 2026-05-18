@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"strconv"
 	"strings"
 )
 
@@ -18,9 +17,9 @@ type cliCommand struct {
 	callback    func(c *config) error
 }
 type config struct {
-	Previous  int
-	Next      int
-	Direction string
+	Previous  *string
+	Next      *string
+	Direction *string
 }
 
 func getCommandMap() map[string]cliCommand {
@@ -55,9 +54,9 @@ func cleanInput(text string) []string {
 
 func StartRepl() {
 	cfg := &config{
-		Next:      1,
-		Previous:  0,
-		Direction: "forward",
+		Next:      nil,
+		Previous:  nil,
+		Direction: nil,
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
@@ -67,6 +66,7 @@ func StartRepl() {
 		if command, ok := getCommandMap()[strings.ToLower(cleanInput(scanner.Text())[0])]; ok {
 			fmt.Printf("La commande appelée est : %s\n", command.name)
 			command.callback(cfg)
+			// fmt.Println(fmt.Sprintf("retour après fonction : %s", *cfg.Next))
 		} else {
 			fmt.Println("Unknown command")
 		}
@@ -97,45 +97,53 @@ func commandHelp(c *config) error {
 
 func mapMove(c *config) error {
 	var result MapApiJson
-	for i := 0; i < 20; i++ {
-		idToUse := ""
-		switch c.Direction {
-		case "forward":
-			idToUse = strconv.Itoa(c.Next)
-			c.Next += 1
-			c.Previous += 1
-		case "backward":
-			if c.Previous < 20 {
-				fmt.Println("you're on the first page")
-				return fmt.Errorf("you're on the first page")
-			}
-			idToUse = strconv.Itoa(c.Previous)
-			c.Next -= 1
-			c.Previous -= 1
-		default:
-			return fmt.Errorf("Travel direction is incorrect")
+	urlToUse := ""
+	switch *c.Direction {
+	case "forward":
+		urlToUse = *c.Next
+	case "backward":
+		if c.Previous == nil {
+			fmt.Println("you're on the first page")
+			return fmt.Errorf("you're on the first page")
 		}
-		res, err := http.Get(mapAPI + idToUse)
-		if err != nil {
-			return err
-		}
-		defer res.Body.Close()
-		decoder := json.NewDecoder(res.Body)
-		err = decoder.Decode(&result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(result.Name)
+		urlToUse = *c.Previous
+	default:
+		fmt.Println("Travel direction is incorrect")
+		return fmt.Errorf("Travel direction is incorrect")
+	}
+	res, err := http.Get(urlToUse)
+	if err != nil {
+		fmt.Println(err)
+		return err
+	}
+	defer res.Body.Close()
+	decoder := json.NewDecoder(res.Body)
+	err = decoder.Decode(&result)
+	if err != nil {
+		fmt.Println(err)
+		return err
+	}
+	c.Next = &result.Next
+	c.Previous = &result.Previous
+	fmt.Println(fmt.Sprintf("nex : %s previous : %s", *c.Next, *c.Previous))
+	for _, v := range result.Results {
+		fmt.Println(v.Name)
 	}
 	return nil
 }
 
 func commandMap(c *config) error {
-	c.Direction = "forward"
+	url := mapAPI
+	dir := "forward"
+	if c.Next == nil {
+		c.Next = &url
+	}
+	c.Direction = &dir
 	return mapMove(c)
 }
 
 func commandMapb(c *config) error {
-	c.Direction = "backward"
+	dir := "backward"
+	c.Direction = &dir
 	return mapMove(c)
 }

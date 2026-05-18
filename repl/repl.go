@@ -102,12 +102,16 @@ func mapMove(c *config) error {
 		switch c.Direction {
 		case "forward":
 			idToUse = strconv.Itoa(c.Next)
+			c.Next += 1
+			c.Previous += 1
 		case "backward":
 			if c.Previous < 20 {
 				fmt.Println("you're on the first page")
 				return fmt.Errorf("you're on the first page")
 			}
 			idToUse = strconv.Itoa(c.Previous)
+			c.Next -= 1
+			c.Previous -= 1
 		default:
 			return fmt.Errorf("Travel direction is incorrect")
 		}
@@ -121,8 +125,6 @@ func mapMove(c *config) error {
 		if err != nil {
 			return err
 		}
-		c.Next += 1
-		c.Previous += 1
 		fmt.Println(result.Name)
 	}
 	return nil
@@ -130,10 +132,10 @@ func mapMove(c *config) error {
 
 func commandMap(c *config) error {
 	c.Direction = "forward"
-	mapMove(c)
+	return mapMove(c)
 }
 
 func commandMapb(c *config) error {
 	c.Direction = "backward"
-	mapMove(c)
+	return mapMove(c)
 }

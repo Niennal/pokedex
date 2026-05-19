@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand"
 	"net/http"
 	"os"
 	"strings"
@@ -17,6 +18,7 @@ import (
 const red = "\033[31m"
 const reset = "\033[0m"
 const mapAPI = "https://pokeapi.co/api/v2/location-area/"
+const pokeAPI = "https://pokeapi.co/api/v2/pokemon/"
 
 type cliCommand struct {
 	name        string
@@ -30,6 +32,7 @@ type config struct {
 	Direction *string
 	ReplCache *pokecache.Cache
 	Flag      *string
+	Pokedex   map[string]bool
 }
 
 func getCommandMap() map[string]cliCommand {
@@ -42,26 +45,32 @@ func getCommandMap() map[string]cliCommand {
 		},
 		"help": {
 			name:        "help",
-			description: "Displays a help message",
+			description: "Print a description of every commands",
 			callback:    commandHelp,
 			parameter:   false,
 		},
 		"map": {
 			name:        "map",
-			description: "Returns the next 20 locations",
+			description: "Print the next 20 locations",
 			callback:    commandMap,
 			parameter:   false,
 		},
 		"mapb": {
 			name:        "mapb",
-			description: "Returns the previous 20 locations",
+			description: "Print the previous 20 locations",
 			callback:    commandMapb,
 			parameter:   false,
 		},
 		"explore": {
 			name:        "explore",
-			description: "Returns the previous 20 locations",
+			description: "Print the pokemons that can be captured in a location. Requires a location as parameter !",
 			callback:    commandExplore,
+			parameter:   true,
+		},
+		"capture": {
+			name:        "capture",
+			description: "Attempt to capture a Pokemon. Requires a pokemon name as parameter",
+			callback:    commandCapture,
 			parameter:   true,
 		},
 	}
@@ -80,6 +89,7 @@ func StartRepl() {
 		Direction: nil,
 		ReplCache: pokecache.NewCache(5 * time.Second),
 		Flag:      nil,
+		Pokedex:   nil,
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
@@ -216,6 +226,28 @@ func commandExplore(c *config) error {
 	}
 	for _, v := range result.PokemonEncounters {
 		fmt.Println(v.Pokemon.Name)
+	}
+	return err
+}
+
+func commandCapture(c *config) error {
+	var result PokemonJson
+	urlToUse := pokeAPI + *c.Flag
+	bodyByte, err := httpGetWithCache(urlToUse, c)
+	if err != nil {
+		return err
+	}
+	err = json.Unmarshal(bodyByte, &result)
+	if err != nil {
+		return err
+	}
+	fmt.Println(fmt.Sprintf("Throwing a Pokeball at %s..."), c.Flag)
+	chanceToCapture := (100.0 - (0.3 * float64(result.BaseExperience)))
+	if rand.Intn(100) < int(chanceToCapture) {
+		fmt.Println(fmt.Sprintf("%s was caught!"), c.Flag)
+		c.Pokedex[*c.Flag] = true
+	} else {
+		fmt.Println(fmt.Sprintf("%s escaped!"), c.Flag)
 	}
 	return err
 }

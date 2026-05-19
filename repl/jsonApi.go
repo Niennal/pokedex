@@ -17,8 +17,21 @@ type Encounters struct {
 		} `json:"pokemon"`
 	} `json:"pokemon_encounters"`
 }
+
 type PokemonJson struct {
 	ID             int    `json:"id"`
 	Name           string `json:"name"`
 	BaseExperience int    `json:"base_experience"`
+	Stats          []struct {
+		Stat struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"stat"`
+	} `json:"stats"`
+	Types []struct {
+		Type struct {
+			Name string `json:"name"`
+			URL  string `json:"url"`
+		} `json:"type"`
+	} `json:"types"`
 }

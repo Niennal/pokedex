@@ -32,7 +32,7 @@ type config struct {
 	Direction *string
 	ReplCache *pokecache.Cache
 	Flag      *string
-	Pokedex   map[string]bool
+	Pokedex   map[string]PokemonJson
 }
 
 func getCommandMap() map[string]cliCommand {
@@ -67,11 +67,23 @@ func getCommandMap() map[string]cliCommand {
 			callback:    commandExplore,
 			parameter:   true,
 		},
-		"capture": {
-			name:        "capture",
+		"catch": {
+			name:        "catch",
 			description: "Attempt to capture a Pokemon. Requires a pokemon name as parameter",
-			callback:    commandCapture,
+			callback:    commandCatch,
 			parameter:   true,
+		},
+		"inspect": {
+			name:        "inspect",
+			description: "Print all the informations of a previously caught pokemon",
+			callback:    commandInspect,
+			parameter:   true,
+		},
+		"pokedex": {
+			name:        "pokedex",
+			description: "Print all the previously caught pokemons",
+			callback:    commandPokedex,
+			parameter:   false,
 		},
 	}
 	return commandMap
@@ -89,7 +101,7 @@ func StartRepl() {
 		Direction: nil,
 		ReplCache: pokecache.NewCache(5 * time.Second),
 		Flag:      nil,
-		Pokedex:   nil,
+		Pokedex:   make(map[string]PokemonJson),
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
@@ -230,7 +242,7 @@ func commandExplore(c *config) error {
 	return err
 }
 
-func commandCapture(c *config) error {
+func commandCatch(c *config) error {
 	var result PokemonJson
 	urlToUse := pokeAPI + *c.Flag
 	bodyByte, err := httpGetWithCache(urlToUse, c)
@@ -241,13 +253,39 @@ func commandCapture(c *config) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(fmt.Sprintf("Throwing a Pokeball at %s..."), c.Flag)
-	chanceToCapture := (100.0 - (0.3 * float64(result.BaseExperience)))
+	fmt.Println(fmt.Sprintf("Throwing a Pokeball at %s...", *c.Flag))
+	chanceToCapture := (100.0 - (0.2 * float64(result.BaseExperience)))
 	if rand.Intn(100) < int(chanceToCapture) {
-		fmt.Println(fmt.Sprintf("%s was caught!"), c.Flag)
-		c.Pokedex[*c.Flag] = true
+		fmt.Println(fmt.Sprintf("%s was caught!", *c.Flag))
+		c.Pokedex[*c.Flag] = result
 	} else {
-		fmt.Println(fmt.Sprintf("%s escaped!"), c.Flag)
+		fmt.Println(fmt.Sprintf("%s escaped!", *c.Flag))
 	}
 	return err
+}
+
+func commandInspect(c *config) error {
+	if _, ok := c.Pokedex[*c.Flag]; ok {
+		fmt.Println(fmt.Sprintf("ID : %d", c.Pokedex[*c.Flag].ID))
+		fmt.Println(fmt.Sprintf("Name : %s", c.Pokedex[*c.Flag].Name))
+		fmt.Println("Stats :")
+		for i, _ := range c.Pokedex[*c.Flag].Stats {
+			fmt.Println(fmt.Sprintf("	%s", c.Pokedex[*c.Flag].Stats[i].Stat.Name))
+		}
+		fmt.Println("Type :")
+		for i, _ := range c.Pokedex[*c.Flag].Types {
+			fmt.Println(fmt.Sprintf("	%s", c.Pokedex[*c.Flag].Types[i].Type.Name))
+		}
+	} else {
+		fmt.Println(fmt.Sprintf("%s has never been captured", *c.Flag))
+	}
+	return nil
+}
+
+func commandPokedex(c *config) error {
+	fmt.Println("Your Pokedex:")
+	for _, v := range c.Pokedex {
+		fmt.Println(fmt.Sprintf("- %s", v.Name))
+	}
+	return nil
 }

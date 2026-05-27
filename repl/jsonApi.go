@@ -1,6 +1,6 @@
 package repl
 
-type MapApiJson struct {
+type MapAPIJSON struct {
 	Count    int     `json:"count"`
 	Next     *string `json:"next"`
 	Previous *string `json:"previous"`
@@ -18,7 +18,7 @@ type Encounters struct {
 	} `json:"pokemon_encounters"`
 }
 
-type PokemonJson struct {
+type PokemonJSON struct {
 	ID             int    `json:"id"`
 	Name           string `json:"name"`
 	BaseExperience int    `json:"base_experience"`
